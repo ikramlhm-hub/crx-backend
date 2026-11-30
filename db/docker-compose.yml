@@ -1,0 +1,24 @@
+name: crx
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: crx-db
+    shm_size: 128mb
+    ports:
+      - '5433:5432'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-crx_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-crx_password}
+      POSTGRES_DB: ${POSTGRES_DB:-crx_db}
+    volumes:
+      - crx_postgres_data_local:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-crx_user} -d ${POSTGRES_DB:-crx_db}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  crx_postgres_data_local:

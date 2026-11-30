@@ -1,6 +1,6 @@
+import 'dotenv/config' // doit rester le premier import : les modules suivants lisent process.env au chargement
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
-import dotenv from 'dotenv'
 import { authRoutes } from './modules/auth/auth.routes'
 import { brandsRoutes } from './modules/brands/brands.routes'
 import { productsRoutes } from './modules/products/products.routes'
@@ -8,9 +8,8 @@ import { ordersRoutes } from './modules/orders/orders.routes'
 import { creditsRoutes } from './modules/credits/credits.routes'
 import { adminRoutes } from './modules/admin/admin.routes'
 import { newsletterRoutes } from './modules/newsletter/newsletter.routes'
+import { uploadsRoutes } from './modules/uploads/uploads.routes'
 import { startCreditsCron } from './jobs/creditsCron'
-
-dotenv.config()
 
 export function buildApp() {
   const app = Fastify({
@@ -34,6 +33,7 @@ export function buildApp() {
   app.register(creditsRoutes, { prefix: '/api' })
   app.register(adminRoutes, { prefix: '/api' })
   app.register(newsletterRoutes, { prefix: '/api' })
+  app.register(uploadsRoutes, { prefix: '/api' })
 
   app.get('/health', async () => {
     return { status: 'ok', project: 'CRX Backend' }
