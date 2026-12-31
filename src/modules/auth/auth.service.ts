@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { prisma } from '../../lib/prisma'
@@ -91,10 +92,12 @@ export const authService = {
       { expiresIn: JWT_EXPIRES_IN as any }
     )
 
+    // jwtid aléatoire : sans lui, deux connexions dans la même seconde
+    // produisent le même token et violent la contrainte @unique
     const refreshToken = jwt.sign(
       { userId: user.id },
       JWT_SECRET,
-      { expiresIn: '7d' as any }
+      { expiresIn: '7d' as any, jwtid: randomUUID() }
     )
 
     const expiresAt = new Date()
