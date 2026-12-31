@@ -9,6 +9,7 @@ import { creditsRoutes } from './modules/credits/credits.routes'
 import { adminRoutes } from './modules/admin/admin.routes'
 import { newsletterRoutes } from './modules/newsletter/newsletter.routes'
 import { uploadsRoutes } from './modules/uploads/uploads.routes'
+import { meRoutes } from './modules/me/me.routes'
 import { articlesRoutes } from './modules/articles/articles.routes'
 import { startCreditsCron } from './jobs/creditsCron'
 
@@ -35,6 +36,7 @@ export function buildApp() {
   app.register(adminRoutes, { prefix: '/api' })
   app.register(newsletterRoutes, { prefix: '/api' })
   app.register(uploadsRoutes, { prefix: '/api' })
+  app.register(meRoutes, { prefix: '/api' })
   app.register(articlesRoutes, { prefix: '/api' })
 
   app.get('/health', async () => {
