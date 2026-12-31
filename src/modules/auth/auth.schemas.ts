@@ -14,6 +14,14 @@ export const loginSchema = z.object({
 
 export const APPLY_COUNTRIES = ['FR', 'BE', 'CH', 'LU', 'MC', 'CA'] as const
 
+// Règle de mot de passe (JSON schema Fastify) : 8 caractères minimum dont 1 chiffre
+export const PASSWORD_RULES = {
+  type: 'string',
+  minLength: 8,
+  maxLength: 72, // limite de bcrypt
+  pattern: '^(?=.*[0-9]).+$',
+}
+
 // Candidature créateur (inscription en 4 étapes de l'app). La validation réelle
 // est faite par le schéma JSON de la route ; celui-ci sert aux types TypeScript.
 export const applySchema = z.object({

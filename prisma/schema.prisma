@@ -104,9 +104,44 @@ model User {
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
-  brand         Brand?
-  orders        Order[]
-  refreshTokens RefreshToken[]
+  brand          Brand?
+  orders         Order[]
+  refreshTokens  RefreshToken[]
+  devices        Device[]
+  passwordResets PasswordResetToken[]
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+}
+
+// Appareil de l'app créateur, pour les notifications push
+model Device {
+  id        String         @id @default(cuid())
+  userId    String
+  pushToken String         @unique
+  platform  DevicePlatform
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Lien « mot de passe oublié » : seul le hash du jeton est stocké
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Brand {

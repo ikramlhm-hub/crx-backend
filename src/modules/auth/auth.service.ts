@@ -1,12 +1,21 @@
-import { randomUUID } from 'crypto'
+import { createHash, randomBytes, randomUUID } from 'crypto'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { Prisma } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
+import { buildPasswordResetLink, sendPasswordResetEmail } from '../../emails/passwordReset'
 import { RegisterInput, LoginInput, ApplyInput } from './auth.schemas'
 
 const JWT_SECRET = process.env.JWT_SECRET!
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m'
+
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000 // le lien est valable 1 heure
+const RESET_REQUEST_COOLDOWN_MS = 60 * 1000 // au plus un email par minute et par compte
+
+// Seul le hash du jeton est stocké : une fuite de la base ne donne pas de liens utilisables
+function hashResetToken(token: string) {
+  return createHash('sha256').update(token).digest('hex')
+}
 
 type TokenUser = { id: string; email: string; role: 'CONSUMER' | 'BRAND' | 'ADMIN' }
 
@@ -247,5 +256,66 @@ export const authService = {
     )
 
     return { accessToken }
+  },
+
+  // « Mot de passe oublié » : envoie un lien de réinitialisation. Ne révèle jamais
+  // si l'email existe (le contrôleur répond toujours pareil).
+  async forgotPassword(email: string) {
+    const user = await prisma.user.findUnique({ where: { email } })
+    if (!user) return
+
+    // Limite le nombre d'emails envoyés à une même personne
+    const recent = await prisma.passwordResetToken.findFirst({
+      where: { userId: user.id, createdAt: { gt: new Date(Date.now() - RESET_REQUEST_COOLDOWN_MS) } },
+    })
+    if (recent) return
+
+    const token = randomBytes(32).toString('hex')
+
+    await prisma.$transaction([
+      // un seul lien valable à la fois
+      prisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } }),
+      prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashResetToken(token),
+          expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+        },
+      }),
+    ])
+
+    try {
+      await sendPasswordResetEmail(user.email, buildPasswordResetLink(token))
+    } catch (err) {
+      // Un échec d'envoi ne doit pas changer la réponse (sinon on révélerait que le compte existe)
+      console.error('Envoi de l\'email de réinitialisation impossible :', err)
+    }
+  },
+
+  // Choisit un nouveau mot de passe avec le jeton reçu par email
+  async resetPassword(token: string, newPassword: string) {
+    const record = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash: hashResetToken(token) },
+    })
+
+    if (!record || record.usedAt || record.expiresAt < new Date()) {
+      throw new Error('INVALID_RESET_TOKEN')
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12)
+
+    await prisma.$transaction(async (tx) => {
+      // updateMany avec usedAt: null : deux requêtes simultanées ne peuvent pas utiliser le même lien
+      const { count } = await tx.passwordResetToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      })
+      if (count !== 1) throw new Error('INVALID_RESET_TOKEN')
+
+      await tx.user.update({ where: { id: record.userId }, data: { password: hashedPassword } })
+
+      // le compte a pu être compromis : toutes les sessions ouvertes sont fermées
+      await tx.refreshToken.deleteMany({ where: { userId: record.userId } })
+    })
   },
 }
