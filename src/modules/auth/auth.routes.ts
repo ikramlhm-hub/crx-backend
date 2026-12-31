@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { DesignedBy, MadeBy } from '@prisma/client'
 import { authController } from './auth.controller'
-import { registerSchema, loginSchema, APPLY_COUNTRIES } from './auth.schemas'
+import { registerSchema, loginSchema, APPLY_COUNTRIES, PASSWORD_RULES } from './auth.schemas'
 
 const applyBodySchema = {
   type: 'object',
@@ -12,7 +12,7 @@ const applyBodySchema = {
   ],
   properties: {
     email: { type: 'string', format: 'email', maxLength: 254 },
-    password: { type: 'string', minLength: 8, maxLength: 72, pattern: '^(?=.*[0-9]).+$' }, // 72 = limite de bcrypt
+    password: PASSWORD_RULES,
     firstName: { type: 'string', minLength: 1, maxLength: 100 },
     lastName: { type: 'string', minLength: 1, maxLength: 100 },
     birthDate: { type: 'string', format: 'date' }, // YYYY-MM-DD
@@ -35,6 +35,33 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/apply', {
     schema: { body: applyBodySchema },
   }, authController.apply)
+
+  // Mot de passe oublié : envoie un lien par email (réponse identique si l'email est inconnu)
+  app.post('/auth/forgot-password', {
+    schema: {
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['email'],
+        properties: { email: { type: 'string', format: 'email', maxLength: 254 } },
+      },
+    },
+  }, authController.forgotPassword)
+
+  // Choisit un nouveau mot de passe avec le jeton reçu par email
+  app.post('/auth/reset-password', {
+    schema: {
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['token', 'newPassword'],
+        properties: {
+          token: { type: 'string', minLength: 20, maxLength: 200 },
+          newPassword: PASSWORD_RULES,
+        },
+      },
+    },
+  }, authController.resetPassword)
 
   app.post('/auth/register', {
     schema: {

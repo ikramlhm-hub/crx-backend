@@ -254,6 +254,20 @@ Réponse `201` (même forme que `login`) :
 
 Erreurs : `400` (champ invalide ou manquant, date de naissance inexistante ou future), `409` (email ou SIRET déjà utilisé).
 
+#### Mot de passe oublié
+
+```
+POST   /api/auth/forgot-password    { "email": "…" }                         Envoie un lien par email
+POST   /api/auth/reset-password     { "token": "…", "newPassword": "…" }     Choisit un nouveau mot de passe
+PUT    /api/me/password             { "currentPassword", "newPassword" }     Change son mot de passe (connecté)
+```
+
+- `forgot-password` répond toujours `200` avec le même message, que l'email existe ou non (on ne révèle pas quels comptes existent). Un lien est valable 1 heure, un seul lien est valide à la fois, et au plus un email est envoyé par minute et par compte. Seul le hash du jeton est stocké.
+- Le lien de l'email est `PASSWORD_RESET_URL?token=<jeton>` (défaut `https://crx-market.fr/reset-password`) : cette page web ou ce lien profond de l'app doit lire le `token` et appeler `reset-password`.
+- `reset-password` : lien inconnu, expiré ou déjà utilisé → `400` « Lien invalide ou expiré ». En cas de succès, toutes les sessions du compte sont fermées (les refresh tokens sont supprimés).
+- `PUT /me/password` : tout utilisateur connecté. Un mot de passe actuel incorrect répond `400` (pas `401`, sinon l'app tenterait un refresh du token). Les sessions ouvertes restent valables.
+- Règle de mot de passe pour `apply`, `reset-password` et `PUT /me/password` : 8 caractères minimum dont 1 chiffre (72 max).
+
 ### Marques
 ```
 GET    /api/brands            Liste des marques actives
@@ -330,6 +344,14 @@ Alimente l'accueil et l'écran Profil de l'app. Réponse `200` :
 ```
 
 `salesCount` = unités vendues hors commandes annulées. `submittedAt` = création de la marque. `rejectionReason` n'est renseigné que si la candidature est refusée (motif envoyé par l'admin dans `PATCH /admin/brands/:id/reject`). `firstName` est renseigné par `POST /auth/apply` (`null` pour les comptes créés avec `/auth/register`). `hasBankAccount`, `shopShared` et `unreadNotifications` valent `false` / `0` en attendant leurs endpoints. L'URL de la boutique utilise `SHOP_BASE_URL` (défaut `https://crx-market.fr/marques`) : le site n'a pas encore de page marque.
+
+```
+PATCH  /api/me/settings    { "orderNotificationsEnabled": true }                  Réglages de l'app (BRAND)
+POST   /api/me/devices     { "pushToken": "…", "platform": "IOS | ANDROID" }     Enregistre l'appareil pour les push (BRAND)
+```
+
+- `PATCH /me/settings` renvoie `{ orderNotificationsEnabled }`.
+- `POST /me/devices` est idempotent (l'app l'appelle à chaque démarrage) : un jeton déjà connu est réattribué au compte qui l'enregistre. Réponse `200` `{ id, platform }`. Les notifications ne sont pas encore envoyées : seul l'enregistrement existe.
 
 ### Articles (app créateur)
 ```

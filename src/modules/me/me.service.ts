@@ -1,3 +1,5 @@
+import bcrypt from 'bcryptjs'
+import { DevicePlatform } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 
 export const FREE_SALES_LIMIT = 10
@@ -55,5 +57,39 @@ export const meService = {
       orderNotificationsEnabled: user.orderNotificationsEnabled,
       unreadNotifications: 0, // pas encore de notifications (GET /notifications)
     }
+  },
+
+  async updateSettings(userId: string, data: { orderNotificationsEnabled: boolean }) {
+    return prisma.user.update({
+      where: { id: userId },
+      data: { orderNotificationsEnabled: data.orderNotificationsEnabled },
+      select: { orderNotificationsEnabled: true },
+    })
+  },
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } })
+    if (!user) throw new Error('USER_NOT_FOUND')
+
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      throw new Error('INVALID_CURRENT_PASSWORD')
+    }
+    if (currentPassword === newPassword) throw new Error('SAME_PASSWORD')
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: await bcrypt.hash(newPassword, 12) },
+    })
+  },
+
+  // Enregistre l'appareil pour les notifications push. Idempotent : l'app l'appelle à chaque
+  // démarrage ; un jeton déjà connu (ex. appareil prêté à un autre compte) passe au compte actuel.
+  async registerDevice(userId: string, data: { pushToken: string; platform: DevicePlatform }) {
+    const device = await prisma.device.upsert({
+      where: { pushToken: data.pushToken },
+      create: { userId, pushToken: data.pushToken, platform: data.platform },
+      update: { userId, platform: data.platform },
+    })
+    return { id: device.id, platform: device.platform }
   },
 }

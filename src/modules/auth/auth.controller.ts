@@ -4,6 +4,36 @@ import { RegisterInput, LoginInput, ApplyInput } from './auth.schemas'
 
 export const authController = {
 
+  // Même réponse que l'email existe ou non : on ne révèle pas quels comptes existent
+  async forgotPassword(req: FastifyRequest<{ Body: { email: string } }>, reply: FastifyReply) {
+    try {
+      await authService.forgotPassword(req.body.email)
+      return reply.status(200).send({
+        success: true,
+        message: 'Si un compte existe avec cet email, un lien de réinitialisation vient d’être envoyé',
+      })
+    } catch (err) {
+      req.log.error(err)
+      return reply.status(500).send({ success: false, message: 'Erreur serveur' })
+    }
+  },
+
+  async resetPassword(
+    req: FastifyRequest<{ Body: { token: string; newPassword: string } }>,
+    reply: FastifyReply
+  ) {
+    try {
+      await authService.resetPassword(req.body.token, req.body.newPassword)
+      return reply.status(200).send({ success: true, message: 'Mot de passe modifié' })
+    } catch (err: any) {
+      if (err.message === 'INVALID_RESET_TOKEN') {
+        return reply.status(400).send({ success: false, message: 'Lien invalide ou expiré' })
+      }
+      req.log.error(err)
+      return reply.status(500).send({ success: false, message: 'Erreur serveur' })
+    }
+  },
+
   async apply(req: FastifyRequest<{ Body: ApplyInput }>, reply: FastifyReply) {
     try {
       const result = await authService.apply(req.body)
