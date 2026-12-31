@@ -17,11 +17,14 @@ export type ArticleStatus = 'live' | 'offline'
 
 type ProductWithPhotos = Product & { photos: Photo[] }
 
+// Postgres (jsonb) ne garde pas l'ordre des clés : on renvoie les tailles de XS à TU
 function stockBySize(product: Product): Record<string, number> {
-  if (product.stockBySize && typeof product.stockBySize === 'object') {
-    return product.stockBySize as Record<string, number>
+  const stored = (product.stockBySize ?? {}) as Record<string, number>
+  const ordered: Record<string, number> = {}
+  for (const size of SIZES) {
+    if (stored[size] !== undefined) ordered[size] = stored[size]
   }
-  return {}
+  return ordered
 }
 
 // Forme renvoyée à l'app créateur (cf. crx-app/docs/apis.md, modèle Article)

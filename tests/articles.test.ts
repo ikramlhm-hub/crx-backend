@@ -103,6 +103,7 @@ describe('Articles module', () => {
       preparationDelay: 'oneToThreeDays',
       stock: { XS: 0, S: 1, M: 2, L: 1, XL: 0 },
     })
+    expect(Object.keys(article.stock)).toEqual(['XS', 'S', 'M', 'L', 'XL'])
     expect(article.photos.map((p: any) => p.id)).toEqual(photoIds)
     expect(article.mainPhotoUrl).toBe(article.photos[0].url)
 
