@@ -31,7 +31,8 @@ export const adminService = {
       where: { id: brandId },
       data: {
         status: 'APPROVED',
-        isActive: true
+        isActive: true,
+        rejectionReason: null
       }
     })
 
@@ -59,7 +60,8 @@ export const adminService = {
       where: { id: brandId },
       data: {
         status: 'REJECTED',
-        isActive: false
+        isActive: false,
+        rejectionReason: message?.trim() || null
       }
     })
   },

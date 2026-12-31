@@ -269,6 +269,34 @@ $token = (Invoke-RestMethod -Method Post -Uri http://localhost:3001/api/auth/log
 curl.exe -X POST http://localhost:3001/api/uploads/photos -H "Authorization: Bearer $token" -F "file=@C:\chemin\vers\photo.jpg"
 ```
 
+### Profil créateur (app créateur)
+```
+GET    /api/me    Profil du créateur connecté (BRAND)
+```
+
+Alimente l'accueil et l'écran Profil de l'app. Réponse `200` :
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cmx…",
+    "email": "jeanne@atelier.fr",
+    "firstName": null,
+    "brandName": "Atelier Jeanne",
+    "application": { "status": "pending | approved | rejected", "submittedAt": "2026-11-28T10:00:00.000Z", "rejectionReason": null },
+    "salesCount": 0,
+    "freeSalesLimit": 10,
+    "shopUrl": "https://crx-market.fr/marques/atelier-jeanne",
+    "checklist": { "shopCreated": false, "hasArticle": false, "hasBankAccount": false, "shopShared": false },
+    "orderNotificationsEnabled": true,
+    "unreadNotifications": 0
+  }
+}
+```
+
+`salesCount` = unités vendues hors commandes annulées. `submittedAt` = création de la marque. `rejectionReason` n'est renseigné que si la candidature est refusée (motif envoyé par l'admin dans `PATCH /admin/brands/:id/reject`). `firstName` reste `null` tant que l'inscription complète n'est pas branchée. `hasBankAccount`, `shopShared` et `unreadNotifications` valent `false` / `0` en attendant leurs endpoints. L'URL de la boutique utilise `SHOP_BASE_URL` (défaut `https://crx-market.fr/marques`) : le site n'a pas encore de page marque.
+
 ### Articles (app créateur)
 ```
 GET    /api/me/articles?status=live|offline   Mes articles (BRAND)

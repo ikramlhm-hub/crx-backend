@@ -80,13 +80,17 @@ enum ParcelSize {
 }
 
 model User {
-  id                   String   @id @default(cuid())
-  email                String   @unique
-  password             String
-  role                 Role     @default(CONSUMER)
-  newsletterSubscribed Boolean  @default(false)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                        String   @id @default(cuid())
+  email                     String   @unique
+  password                  String
+  role                      Role     @default(CONSUMER)
+  newsletterSubscribed      Boolean  @default(false)
+  firstName                 String?
+  lastName                  String?
+  // Notifications de nouvelles commandes (réglage de l'app créateur)
+  orderNotificationsEnabled Boolean  @default(true)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
 
   brand         Brand?
   orders        Order[]
@@ -105,6 +109,7 @@ model Brand {
   credits              Int               @default(0)
   isActive             Boolean           @default(false)
   status               ApplicationStatus @default(PENDING)
+  rejectionReason      String? // motif affiché dans l'app créateur quand la candidature est refusée
   stripeCustomerId     String?
   stripeSubscriptionId String?
   createdAt            DateTime          @default(now())
