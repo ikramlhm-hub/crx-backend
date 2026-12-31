@@ -6,23 +6,23 @@ import {
   PreparationDelay,
 } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
-import { ArticleStatus, SIZES, toArticle, toDbEnum } from './articles.mapper'
+import { ArticleStatus, SIZES, toArticle } from './articles.mapper'
 
 export const MAX_PRICE_CENTS = 1_000_000 // 10 000 €
 
 export interface CreateArticleInput {
   photoIds: string[]
   name: string
-  category: string
-  audience: string
+  category: ArticleCategory
+  audience: Audience
   description?: string
   materials: { material: string; percent: number }[]
-  madeBy: string
+  madeBy: MadeBy
   madeIn: string
   priceCents: number
   stock: Record<string, number>
-  preparationDelay: string
-  parcelSize: string
+  preparationDelay: PreparationDelay
+  parcelSize: ParcelSize
   hasCertified: boolean
 }
 
@@ -103,14 +103,14 @@ export const articlesService = {
           images: photoIds.map((id) => urlById.get(id)!),
           isActive: true, // l'app publie directement
           // Champs article
-          category: toDbEnum<ArticleCategory>(input.category),
-          audience: toDbEnum<Audience>(input.audience),
+          category: input.category,
+          audience: input.audience,
           materials: input.materials.map((m) => ({ material: m.material.trim(), percent: m.percent })),
-          madeBy: toDbEnum<MadeBy>(input.madeBy),
+          madeBy: input.madeBy,
           madeIn: input.madeIn.trim(),
           stockBySize,
-          preparationDelay: toDbEnum<PreparationDelay>(input.preparationDelay),
-          parcelSize: toDbEnum<ParcelSize>(input.parcelSize),
+          preparationDelay: input.preparationDelay,
+          parcelSize: input.parcelSize,
           certifiedAt: new Date(),
         },
       })

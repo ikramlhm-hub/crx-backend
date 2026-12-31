@@ -1,8 +1,27 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { authService } from './auth.service'
-import { RegisterInput, LoginInput } from './auth.schemas'
+import { RegisterInput, LoginInput, ApplyInput } from './auth.schemas'
 
 export const authController = {
+
+  async apply(req: FastifyRequest<{ Body: ApplyInput }>, reply: FastifyReply) {
+    try {
+      const result = await authService.apply(req.body)
+      return reply.status(201).send({ success: true, data: result })
+    } catch (err: any) {
+      if (err.message === 'EMAIL_ALREADY_EXISTS') {
+        return reply.status(409).send({ success: false, message: 'Email déjà utilisé' })
+      }
+      if (err.message === 'SIRET_ALREADY_USED') {
+        return reply.status(409).send({ success: false, message: 'Ce SIRET est déjà enregistré' })
+      }
+      if (err.message === 'INVALID_BIRTH_DATE') {
+        return reply.status(400).send({ success: false, message: 'Date de naissance invalide' })
+      }
+      req.log.error(err)
+      return reply.status(500).send({ success: false, message: 'Erreur serveur' })
+    }
+  },
 
   async register(req: FastifyRequest<{ Body: RegisterInput }>, reply: FastifyReply) {
     try {

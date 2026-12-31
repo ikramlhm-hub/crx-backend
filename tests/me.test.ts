@@ -58,7 +58,7 @@ describe('Me module', () => {
     expect(res.json().success).toBe(true)
     expect(me.email).toBe('createur@crx.fr')
     expect(typeof me.brandName).toBe('string')
-    expect(['pending', 'approved', 'rejected']).toContain(me.application.status)
+    expect(['PENDING', 'APPROVED', 'REJECTED']).toContain(me.application.status)
     expect(typeof me.application.submittedAt).toBe('string')
     expect(me.freeSalesLimit).toBe(10)
     expect(me.salesCount).toBeGreaterThanOrEqual(0)
@@ -75,7 +75,7 @@ describe('Me module', () => {
 
     expect(res.statusCode).toBe(200)
     const me = res.json().data
-    expect(me.application.status).toBe('pending')
+    expect(me.application.status).toBe('PENDING')
     expect(me.application.rejectionReason).toBeNull()
     expect(me.salesCount).toBe(0)
     expect(me.checklist).toEqual({
@@ -95,7 +95,7 @@ describe('Me module', () => {
     })
 
     const me = (await getMe(await login(email, 'password123'))).json().data
-    expect(me.application.status).toBe('rejected')
+    expect(me.application.status).toBe('REJECTED')
     expect(me.application.rejectionReason).toBe('SIRET introuvable')
   })
 

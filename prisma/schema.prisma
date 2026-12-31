@@ -67,6 +67,12 @@ enum MadeBy {
   WORKSHOP_ABROAD
 }
 
+enum DesignedBy {
+  ME
+  TEAM
+  EXTERNAL_STUDIO
+}
+
 enum PreparationDelay {
   ONE_TO_THREE_DAYS
   THREE_TO_SEVEN_DAYS
@@ -80,17 +86,23 @@ enum ParcelSize {
 }
 
 model User {
-  id                        String   @id @default(cuid())
-  email                     String   @unique
+  id                        String    @id @default(cuid())
+  email                     String    @unique
   password                  String
-  role                      Role     @default(CONSUMER)
-  newsletterSubscribed      Boolean  @default(false)
+  role                      Role      @default(CONSUMER)
+  newsletterSubscribed      Boolean   @default(false)
   firstName                 String?
   lastName                  String?
   // Notifications de nouvelles commandes (réglage de l'app créateur)
-  orderNotificationsEnabled Boolean  @default(true)
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
+  orderNotificationsEnabled Boolean   @default(true)
+  // Candidature créateur (POST /auth/apply). Null pour les comptes créés autrement.
+  birthDate                 DateTime?
+  phone                     String?
+  address                   String?
+  postalCode                String?
+  country                   String? // FR | BE | CH | LU | MC | CA
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
   brand         Brand?
   orders        Order[]
@@ -110,6 +122,11 @@ model Brand {
   isActive             Boolean           @default(false)
   status               ApplicationStatus @default(PENDING)
   rejectionReason      String? // motif affiché dans l'app créateur quand la candidature est refusée
+  // Candidature créateur (POST /auth/apply). Null pour les marques créées autrement.
+  siret                String?           @unique
+  designedBy           DesignedBy?
+  madeBy               MadeBy?
+  attestedAt           DateTime? // date à laquelle le créateur a certifié sa candidature
   stripeCustomerId     String?
   stripeSubscriptionId String?
   createdAt            DateTime          @default(now())

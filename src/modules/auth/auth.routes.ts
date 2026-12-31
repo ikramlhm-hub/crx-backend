@@ -1,8 +1,41 @@
 import { FastifyInstance } from 'fastify'
+import { DesignedBy, MadeBy } from '@prisma/client'
 import { authController } from './auth.controller'
-import { registerSchema, loginSchema } from './auth.schemas'
+import { registerSchema, loginSchema, APPLY_COUNTRIES } from './auth.schemas'
+
+const applyBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'email', 'password', 'firstName', 'lastName', 'birthDate', 'phone', 'address',
+    'postalCode', 'country', 'brandName', 'siret', 'designedBy', 'madeBy', 'hasAttested',
+  ],
+  properties: {
+    email: { type: 'string', format: 'email', maxLength: 254 },
+    password: { type: 'string', minLength: 8, maxLength: 72, pattern: '^(?=.*[0-9]).+$' }, // 72 = limite de bcrypt
+    firstName: { type: 'string', minLength: 1, maxLength: 100 },
+    lastName: { type: 'string', minLength: 1, maxLength: 100 },
+    birthDate: { type: 'string', format: 'date' }, // YYYY-MM-DD
+    phone: { type: 'string', pattern: '^\\+?[0-9 ]{6,20}$' },
+    address: { type: 'string', minLength: 1, maxLength: 200 },
+    postalCode: { type: 'string', pattern: '^[A-Za-z0-9 -]{3,10}$' },
+    country: { type: 'string', enum: [...APPLY_COUNTRIES] },
+    brandName: { type: 'string', minLength: 1, maxLength: 100 },
+    siret: { type: 'string', pattern: '^[0-9]{14}$' },
+    // Valeurs identiques à celles de la base (enums Prisma), sans conversion
+    designedBy: { type: 'string', enum: Object.values(DesignedBy) },
+    madeBy: { type: 'string', enum: Object.values(MadeBy) },
+    hasAttested: { type: 'boolean', const: true },
+  },
+}
 
 export async function authRoutes(app: FastifyInstance) {
+
+  // Candidature complète d'un créateur : crée le compte + la marque (en attente) et renvoie les tokens
+  app.post('/auth/apply', {
+    schema: { body: applyBodySchema },
+  }, authController.apply)
+
   app.post('/auth/register', {
     schema: {
       body: {

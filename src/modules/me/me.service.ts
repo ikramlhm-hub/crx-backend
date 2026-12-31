@@ -39,7 +39,7 @@ export const meService = {
       firstName: user.firstName,
       brandName: brand.name,
       application: {
-        status: brand.status.toLowerCase(), // pending | approved | rejected
+        status: brand.status, // PENDING | APPROVED | REJECTED
         submittedAt: brand.createdAt.toISOString(),
         rejectionReason: brand.status === 'REJECTED' ? brand.rejectionReason : null,
       },
