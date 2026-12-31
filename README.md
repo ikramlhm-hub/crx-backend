@@ -269,6 +269,34 @@ $token = (Invoke-RestMethod -Method Post -Uri http://localhost:3001/api/auth/log
 curl.exe -X POST http://localhost:3001/api/uploads/photos -H "Authorization: Bearer $token" -F "file=@C:\chemin\vers\photo.jpg"
 ```
 
+### Articles (app créateur)
+```
+GET    /api/me/articles?status=live|offline   Mes articles (BRAND)
+POST   /api/me/articles                       Publier un article (BRAND)
+```
+
+Un article est un `Product` : la création remplit aussi les champs lus par le site web (`price` en euros, `stock`, `sizes`, `images`, `isActive`). L'article est en ligne dès sa création. Corps de `POST` :
+
+```json
+{
+  "photoIds": ["<id renvoyé par /uploads/photos>", "…"],
+  "name": "Sweat zippé bleu délavé",
+  "category": "jackets | coats | shirts | tShirts | sweaters | trousers | skirts | dresses | accessories",
+  "audience": "women | men | unisex",
+  "description": "600 caractères max (optionnel)",
+  "materials": [{ "material": "Coton bio", "percent": 80 }, { "material": "Lin", "percent": 20 }],
+  "madeBy": "me | workshopInFrance | workshopAbroad",
+  "madeIn": "Paris",
+  "priceCents": 12000,
+  "stock": { "XS": 0, "S": 1, "M": 2, "L": 1, "XL": 0 },
+  "preparationDelay": "oneToThreeDays | threeToSevenDays | oneToTwoWeeks",
+  "parcelSize": "small | medium | large",
+  "hasCertified": true
+}
+```
+
+Contrôles : 2 à 8 photos appartenant à la marque et pas encore utilisées (la première est la photo principale), composition à 100 %, prix ≤ 10 000 €, au moins une pièce en stock (tailles XS à XL, ou TU). Réponse `201` avec l'article ; la liste renvoie un tableau du même format (`id`, `name`, `status`, `priceCents`, `stockTotal`, `salesCount`, `isUnique`, `mainPhotoUrl`, `statusMessage`, `photos`, et les champs du formulaire).
+
 ### Admin
 ```
 GET    /api/admin/stats                         Métriques globales

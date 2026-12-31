@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-REST API for CRX, a marketplace for independent French fashion brands. Fastify 5 + TypeScript (CommonJS) + Prisma 5 + PostgreSQL. It serves two clients: the web site (`../crx-frontend`, Next.js) and the creator mobile app (`../professionals-mobile-app`, Flutter). The mobile app's required endpoints are specified in `../professionals-mobile-app/crx-backend/apis.md` (that folder is a stale copy of this backend, not the real one).
+REST API for CRX, a marketplace for independent French fashion brands. Fastify 5 + TypeScript (CommonJS) + Prisma 5 + PostgreSQL. It serves two clients: the web site (`../crx-frontend`, Next.js) and the creator mobile app (`../crx-app`, Flutter). The mobile app's required endpoints are specified in `../crx-app/docs/apis.md`.
 
 ## Commands
 
