@@ -50,6 +50,28 @@ const createArticleSchema = {
   },
 }
 
+// Modification : mêmes champs que la création (sauf la certification), tous optionnels, au moins un
+const { hasCertified: _hasCertified, ...updatableProperties } = createArticleSchema.properties
+const updateArticleSchema = {
+  type: 'object',
+  additionalProperties: false,
+  minProperties: 1,
+  properties: updatableProperties,
+}
+
+const articleParamsSchema = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string', minLength: 1 } },
+}
+
+const statusBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['status'],
+  properties: { status: { type: 'string', enum: ['live', 'offline'] } },
+}
+
 export async function articlesRoutes(app: FastifyInstance) {
 
   app.get('/me/articles', {
@@ -69,5 +91,33 @@ export async function articlesRoutes(app: FastifyInstance) {
     schema: { body: createArticleSchema },
   }, (req: FastifyRequest, reply: FastifyReply) =>
     articlesController.createArticle(req, reply)
+  )
+
+  app.get('/me/articles/:id', {
+    preHandler: [authenticate, authorize('BRAND')],
+    schema: { params: articleParamsSchema },
+  }, (req: FastifyRequest, reply: FastifyReply) =>
+    articlesController.getArticle(req, reply)
+  )
+
+  app.patch('/me/articles/:id', {
+    preHandler: [authenticate, authorize('BRAND')],
+    schema: { params: articleParamsSchema, body: updateArticleSchema },
+  }, (req: FastifyRequest, reply: FastifyReply) =>
+    articlesController.updateArticle(req, reply)
+  )
+
+  app.patch('/me/articles/:id/status', {
+    preHandler: [authenticate, authorize('BRAND')],
+    schema: { params: articleParamsSchema, body: statusBodySchema },
+  }, (req: FastifyRequest, reply: FastifyReply) =>
+    articlesController.setStatus(req, reply)
+  )
+
+  app.delete('/me/articles/:id', {
+    preHandler: [authenticate, authorize('BRAND')],
+    schema: { params: articleParamsSchema },
+  }, (req: FastifyRequest, reply: FastifyReply) =>
+    articlesController.deleteArticle(req, reply)
   )
 }

@@ -33,7 +33,8 @@ const cloudinaryStorage: PhotoStorage = {
   },
 
   async delete(publicId) {
-    await cloudinary.uploader.destroy(publicId, { resource_type: 'image' })
+    // invalidate : purge aussi le cache CDN, sinon l'URL reste accessible un moment après la suppression
+    await cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true })
   },
 }
 

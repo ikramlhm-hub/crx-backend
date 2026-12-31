@@ -335,6 +335,10 @@ Alimente l'accueil et l'écran Profil de l'app. Réponse `200` :
 ```
 GET    /api/me/articles?status=live|offline   Mes articles (BRAND)
 POST   /api/me/articles                       Publier un article (BRAND)
+GET    /api/me/articles/:id                   Détail d'un article (BRAND)
+PATCH  /api/me/articles/:id                   Modifier un article (BRAND)
+PATCH  /api/me/articles/:id/status            Mettre en ligne / hors ligne (BRAND)
+DELETE /api/me/articles/:id                   Supprimer un article (BRAND)
 ```
 
 Un article est un `Product` : la création remplit aussi les champs lus par le site web (`price` en euros, `stock`, `sizes`, `images`, `isActive`). L'article est en ligne dès sa création. Les valeurs énumérées sont celles de la base (`T_SHIRTS`, `WORKSHOP_IN_FRANCE`…), sans conversion : la version camelCase (`tShirts`) est refusée en `400`, et les réponses renvoient les mêmes valeurs. Corps de `POST` :
@@ -358,6 +362,13 @@ Un article est un `Product` : la création remplit aussi les champs lus par le s
 ```
 
 Contrôles : 2 à 8 photos appartenant à la marque et pas encore utilisées (la première est la photo principale), composition à 100 %, prix ≤ 10 000 €, au moins une pièce en stock (tailles XS à XL, ou TU). Réponse `201` avec l'article ; la liste renvoie un tableau du même format (`id`, `name`, `status`, `priceCents`, `stockTotal`, `salesCount`, `isUnique`, `mainPhotoUrl`, `statusMessage`, `photos`, et les champs du formulaire).
+
+**Détail, modification, statut, suppression** : seuls les articles de la marque connectée sont accessibles ; l'article d'une autre marque répond `404` comme s'il n'existait pas.
+
+- `GET /me/articles/:id` renvoie l'article (même format que la liste).
+- `PATCH /me/articles/:id` accepte n'importe quel sous-ensemble des champs de création, sauf `hasCertified` (au moins un champ), avec les mêmes contrôles. `stock` remplace tout le stock par taille et peut être mis à `0` (article épuisé) ; `price`, `stock` et `sizes` du site web restent synchronisés. Si `photoIds` est envoyé (2 à 8), la liste remplace les photos de l'article : les photos retirées sont supprimées de la base et de Cloudinary. Une chaîne vide dans `description` l'efface.
+- `PATCH /me/articles/:id/status` avec `{ "status": "live" | "offline" }` : un article hors ligne disparaît du site web mais reste dans `GET /me/articles?status=offline`.
+- `DELETE /me/articles/:id` supprime l'article et ses photos (`200`). Refusé en `409` s'il a des commandes en cours (`PENDING`, `CONFIRMED`, `SHIPPED`), et aussi s'il a déjà été commandé (une ligne de commande pointe vers le produit) : dans ce cas, le mettre hors ligne.
 
 ### Admin
 ```
