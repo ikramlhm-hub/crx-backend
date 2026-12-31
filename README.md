@@ -214,11 +214,45 @@ CMD ["sh", "-c", "npx prisma migrate deploy && node dist/app.js"]
 
 ### Authentification
 ```
-POST   /api/auth/register     Inscription
+POST   /api/auth/register     Inscription (site web)
+POST   /api/auth/apply        Candidature créateur complète (app créateur)
 POST   /api/auth/login        Connexion
 POST   /api/auth/logout       Déconnexion
 POST   /api/auth/refresh      Renouvellement du token
 ```
+
+#### `POST /api/auth/apply` (app créateur)
+
+Inscription en 4 étapes de l'app : crée le compte (`BRAND`) et la marque **en attente de validation** (`pending`, inactive, 0 crédit) en une seule transaction, puis connecte directement le créateur. `POST /auth/register` n'est pas modifié.
+
+```json
+{
+  "email": "jeanne@atelier.fr",
+  "password": "8 caractères min, 1 chiffre",
+  "firstName": "Jeanne",
+  "lastName": "Martin",
+  "birthDate": "1994-03-12",
+  "phone": "+33612345678",
+  "address": "12 rue des Ateliers",
+  "postalCode": "75011",
+  "country": "FR | BE | CH | LU | MC | CA",
+  "brandName": "Atelier Jeanne",
+  "siret": "14 chiffres",
+  "designedBy": "ME | TEAM | EXTERNAL_STUDIO",
+  "madeBy": "ME | WORKSHOP_IN_FRANCE | WORKSHOP_ABROAD",
+  "hasAttested": true
+}
+```
+
+Tous les champs sont obligatoires ; `hasAttested` doit valoir `true`. Les champs inconnus (ex. `role`) sont ignorés : le compte est toujours `BRAND`. Les espaces du téléphone sont retirés. Le slug de la marque vient de `brandName` (`atelier-jeanne`, puis `-2`, `-3`… en cas de doublon).
+
+Réponse `201` (même forme que `login`) :
+
+```json
+{ "success": true, "data": { "accessToken": "…", "refreshToken": "…", "user": { "id": "cmx…", "email": "jeanne@atelier.fr", "role": "BRAND" } } }
+```
+
+Erreurs : `400` (champ invalide ou manquant, date de naissance inexistante ou future), `409` (email ou SIRET déjà utilisé).
 
 ### Marques
 ```
@@ -284,7 +318,7 @@ Alimente l'accueil et l'écran Profil de l'app. Réponse `200` :
     "email": "jeanne@atelier.fr",
     "firstName": null,
     "brandName": "Atelier Jeanne",
-    "application": { "status": "pending | approved | rejected", "submittedAt": "2026-11-28T10:00:00.000Z", "rejectionReason": null },
+    "application": { "status": "PENDING | APPROVED | REJECTED", "submittedAt": "2026-11-28T10:00:00.000Z", "rejectionReason": null },
     "salesCount": 0,
     "freeSalesLimit": 10,
     "shopUrl": "https://crx-market.fr/marques/atelier-jeanne",
@@ -295,7 +329,7 @@ Alimente l'accueil et l'écran Profil de l'app. Réponse `200` :
 }
 ```
 
-`salesCount` = unités vendues hors commandes annulées. `submittedAt` = création de la marque. `rejectionReason` n'est renseigné que si la candidature est refusée (motif envoyé par l'admin dans `PATCH /admin/brands/:id/reject`). `firstName` reste `null` tant que l'inscription complète n'est pas branchée. `hasBankAccount`, `shopShared` et `unreadNotifications` valent `false` / `0` en attendant leurs endpoints. L'URL de la boutique utilise `SHOP_BASE_URL` (défaut `https://crx-market.fr/marques`) : le site n'a pas encore de page marque.
+`salesCount` = unités vendues hors commandes annulées. `submittedAt` = création de la marque. `rejectionReason` n'est renseigné que si la candidature est refusée (motif envoyé par l'admin dans `PATCH /admin/brands/:id/reject`). `firstName` est renseigné par `POST /auth/apply` (`null` pour les comptes créés avec `/auth/register`). `hasBankAccount`, `shopShared` et `unreadNotifications` valent `false` / `0` en attendant leurs endpoints. L'URL de la boutique utilise `SHOP_BASE_URL` (défaut `https://crx-market.fr/marques`) : le site n'a pas encore de page marque.
 
 ### Articles (app créateur)
 ```
@@ -303,22 +337,22 @@ GET    /api/me/articles?status=live|offline   Mes articles (BRAND)
 POST   /api/me/articles                       Publier un article (BRAND)
 ```
 
-Un article est un `Product` : la création remplit aussi les champs lus par le site web (`price` en euros, `stock`, `sizes`, `images`, `isActive`). L'article est en ligne dès sa création. Corps de `POST` :
+Un article est un `Product` : la création remplit aussi les champs lus par le site web (`price` en euros, `stock`, `sizes`, `images`, `isActive`). L'article est en ligne dès sa création. Les valeurs énumérées sont celles de la base (`T_SHIRTS`, `WORKSHOP_IN_FRANCE`…), sans conversion : la version camelCase (`tShirts`) est refusée en `400`, et les réponses renvoient les mêmes valeurs. Corps de `POST` :
 
 ```json
 {
   "photoIds": ["<id renvoyé par /uploads/photos>", "…"],
   "name": "Sweat zippé bleu délavé",
-  "category": "jackets | coats | shirts | tShirts | sweaters | trousers | skirts | dresses | accessories",
-  "audience": "women | men | unisex",
+  "category": "JACKETS | COATS | SHIRTS | T_SHIRTS | SWEATERS | TROUSERS | SKIRTS | DRESSES | ACCESSORIES",
+  "audience": "WOMEN | MEN | UNISEX",
   "description": "600 caractères max (optionnel)",
   "materials": [{ "material": "Coton bio", "percent": 80 }, { "material": "Lin", "percent": 20 }],
-  "madeBy": "me | workshopInFrance | workshopAbroad",
+  "madeBy": "ME | WORKSHOP_IN_FRANCE | WORKSHOP_ABROAD",
   "madeIn": "Paris",
   "priceCents": 12000,
   "stock": { "XS": 0, "S": 1, "M": 2, "L": 1, "XL": 0 },
-  "preparationDelay": "oneToThreeDays | threeToSevenDays | oneToTwoWeeks",
-  "parcelSize": "small | medium | large",
+  "preparationDelay": "ONE_TO_THREE_DAYS | THREE_TO_SEVEN_DAYS | ONE_TO_TWO_WEEKS",
+  "parcelSize": "SMALL | MEDIUM | LARGE",
   "hasCertified": true
 }
 ```

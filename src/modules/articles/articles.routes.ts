@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
+import { ArticleCategory, Audience, MadeBy, ParcelSize, PreparationDelay } from '@prisma/client'
 import { articlesController } from './articles.controller'
 import { SIZES } from './articles.mapper'
 import { MAX_PRICE_CENTS } from './articles.service'
@@ -18,11 +19,9 @@ const createArticleSchema = {
       items: { type: 'string', minLength: 1 },
     },
     name: { type: 'string', minLength: 1, maxLength: 100 },
-    category: {
-      type: 'string',
-      enum: ['jackets', 'coats', 'shirts', 'tShirts', 'sweaters', 'trousers', 'skirts', 'dresses', 'accessories'],
-    },
-    audience: { type: 'string', enum: ['women', 'men', 'unisex'] },
+    // Valeurs identiques à celles de la base (enums Prisma), sans conversion
+    category: { type: 'string', enum: Object.values(ArticleCategory) },
+    audience: { type: 'string', enum: Object.values(Audience) },
     description: { type: 'string', maxLength: 600 },
     materials: {
       type: 'array', minItems: 1, maxItems: 10,
@@ -36,7 +35,7 @@ const createArticleSchema = {
         },
       },
     },
-    madeBy: { type: 'string', enum: ['me', 'workshopInFrance', 'workshopAbroad'] },
+    madeBy: { type: 'string', enum: Object.values(MadeBy) },
     madeIn: { type: 'string', minLength: 1, maxLength: 100 },
     priceCents: { type: 'integer', minimum: 1, maximum: MAX_PRICE_CENTS },
     stock: {
@@ -45,8 +44,8 @@ const createArticleSchema = {
       propertyNames: { enum: [...SIZES] },
       additionalProperties: { type: 'integer', minimum: 0, maximum: 9999 },
     },
-    preparationDelay: { type: 'string', enum: ['oneToThreeDays', 'threeToSevenDays', 'oneToTwoWeeks'] },
-    parcelSize: { type: 'string', enum: ['small', 'medium', 'large'] },
+    preparationDelay: { type: 'string', enum: Object.values(PreparationDelay) },
+    parcelSize: { type: 'string', enum: Object.values(ParcelSize) },
     hasCertified: { type: 'boolean', const: true },
   },
 }

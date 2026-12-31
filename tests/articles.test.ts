@@ -40,19 +40,19 @@ describe('Articles module', () => {
     return {
       photoIds,
       name: 'Sweat zippé bleu délavé',
-      category: 'tShirts',
-      audience: 'unisex',
+      category: 'T_SHIRTS',
+      audience: 'UNISEX',
       description: 'Un sweat doux et durable.',
       materials: [
         { material: 'Coton bio', percent: 80 },
         { material: 'Lin', percent: 20 },
       ],
-      madeBy: 'workshopInFrance',
+      madeBy: 'WORKSHOP_IN_FRANCE',
       madeIn: 'Paris',
       priceCents: 12000,
       stock: { XS: 0, S: 1, M: 2, L: 1, XL: 0 },
-      preparationDelay: 'oneToThreeDays',
-      parcelSize: 'medium',
+      preparationDelay: 'ONE_TO_THREE_DAYS',
+      parcelSize: 'MEDIUM',
       hasCertified: true,
     }
   }
@@ -98,9 +98,9 @@ describe('Articles module', () => {
       stockTotal: 4,
       salesCount: 0,
       isUnique: false,
-      category: 'tShirts',
-      madeBy: 'workshopInFrance',
-      preparationDelay: 'oneToThreeDays',
+      category: 'T_SHIRTS',
+      madeBy: 'WORKSHOP_IN_FRANCE',
+      preparationDelay: 'ONE_TO_THREE_DAYS',
       stock: { XS: 0, S: 1, M: 2, L: 1, XL: 0 },
     })
     expect(Object.keys(article.stock)).toEqual(['XS', 'S', 'M', 'L', 'XL'])
@@ -194,6 +194,18 @@ describe('Articles module', () => {
     if (!otherBrand) return // le seed n'a qu'une marque
     const photoIds = await newPhotos(2, otherBrand.id)
     const res = await create(validBody(photoIds))
+    expect(res.statusCode).toBe(400)
+  })
+
+  it.each([
+    ['category', 'tShirts'],
+    ['audience', 'unisex'],
+    ['madeBy', 'workshopInFrance'],
+    ['preparationDelay', 'oneToThreeDays'],
+    ['parcelSize', 'medium'],
+  ])('only accepts the database format for %s (camelCase is refused)', async (field, value) => {
+    const body = { ...validBody(await newPhotos(2)), [field]: value }
+    const res = await create(body)
     expect(res.statusCode).toBe(400)
   })
 
