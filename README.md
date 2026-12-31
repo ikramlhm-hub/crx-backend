@@ -19,6 +19,9 @@ API REST du projet CRX Marketplace — plateforme dédiée aux marques de mode i
 | jsonwebtoken | Authentification JWT |
 | node-cron | Tâches planifiées |
 | Resend | Emails transactionnels |
+| Cloudinary | Stockage et diffusion des photos d'articles |
+| @fastify/multipart | Réception des fichiers (upload de photos) |
+| Vitest | Tests automatisés |
 
 ---
 
@@ -35,13 +38,15 @@ src/
 │   ├── orders/         → Commandes
 │   ├── credits/        → Système de crédits CRX
 │   ├── admin/          → Dashboard et validation admin
-│   └── newsletter/     → Abonnements newsletter
+│   ├── newsletter/     → Abonnements newsletter
+│   └── uploads/        → Upload des photos d'articles
 ├── middlewares/
 │   ├── authenticate.ts → Vérifie le token JWT
 │   └── authorize.ts    → Vérifie le rôle utilisateur
 ├── lib/
 │   ├── prisma.ts       → Instance Prisma
-│   └── resend.ts       → Instance Resend
+│   ├── resend.ts       → Instance Resend
+│   └── storage.ts      → Stockage des photos (Cloudinary, ou mémoire en test)
 ├── jobs/
 │   └── creditsCron.ts  → Attribution mensuelle automatique des crédits
 ├── emails/
@@ -92,26 +97,58 @@ JWT_SECRET=votre_secret_jwt
 JWT_EXPIRES_IN=1h
 REFRESH_TOKEN_EXPIRES_IN=7d
 RESEND_API_KEY=re_votre_cle
+CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>
 NODE_ENV=development
 PORT=3001
+
+# Base locale (db/docker-compose.yml)
+POSTGRES_USER=crx_user
+POSTGRES_PASSWORD=crx_password
+POSTGRES_DB=crx_db
 ```
+
+En local, `DATABASE_URL` pointe sur la base Docker : `postgresql://crx_user:crx_password@localhost:5433/crx_db`.
+
+`CLOUDINARY_URL` se trouve dans la console Cloudinary : **Settings → API Keys → API environment variable**. Sans cette variable, l'upload de photos répond `503`.
 
 ---
 
 ## Lancer en développement
 
 ```bash
+# Lancer la base PostgreSQL locale (port 5433)
+docker compose --env-file .env -f db/docker-compose.yml up -d
+
 # Appliquer les migrations
-npx prisma migrate dev
+npx prisma migrate deploy
 
 # Générer le client Prisma
 npx prisma generate
+
+# Insérer les données de démo
+npx tsx --env-file=.env prisma/seed.ts
 
 # Lancer le serveur en watch mode
 npm run dev
 ```
 
 Le serveur démarre sur `http://localhost:3001`
+
+> `--env-file .env` est indispensable pour la commande Docker : sans lui, Compose cherche un `.env` dans `db/` et les identifiants ne correspondent plus à `DATABASE_URL`.
+
+Pour modifier le schéma : éditer `prisma/schema.prisma` puis `npx prisma migrate dev --name <nom>`.
+
+---
+
+## Tests
+
+```bash
+npm test                                   # tous les tests
+npx vitest run tests/uploads.test.ts       # un fichier
+npx vitest run -t "uploads a photo"        # un test par son nom
+```
+
+Les tests utilisent la base définie dans `.env` et s'appuient sur les données du seed (compte marque `createur@crx.fr` / `password123`) : lancer le seed avant. En test, les photos ne sont pas envoyées à Cloudinary (stockage en mémoire).
 
 ---
 
@@ -134,6 +171,7 @@ docker run -p 3001:3001 --env-file .env crx-backend
 | `npm run dev` | Démarrage en développement avec hot reload |
 | `npm run build` | Compilation TypeScript |
 | `npm start` | Démarrage en production |
+| `npm test` | Lancement des tests (Vitest) |
 
 ---
 
@@ -209,6 +247,26 @@ POST   /api/orders            Créer une commande (CONSUMER)
 ```
 GET    /api/credits           Mon solde et historique (BRAND)
 POST   /api/credits/services  Demander un service (BRAND)
+```
+
+### Uploads
+```
+POST   /api/uploads/photos    Envoyer une photo d'article (BRAND)
+```
+
+Requête en `multipart/form-data` avec un seul champ `file` (JPEG, PNG, WebP ou HEIC, 10 Mo max). Réponse `201` :
+
+```json
+{ "success": true, "data": { "id": "cmx…", "url": "https://res.cloudinary.com/…" } }
+```
+
+La photo est stockée sur Cloudinary (`crx/articles/<brandId>/`) et enregistrée dans la table `Photo` sans article ; elle sera rattachée à l'article lors de sa publication. Erreurs : `400` (pas de fichier / pas multipart), `401`, `403`, `413` (trop lourde), `415` (format refusé).
+
+Test rapide (PowerShell) :
+
+```powershell
+$token = (Invoke-RestMethod -Method Post -Uri http://localhost:3001/api/auth/login -ContentType "application/json" -Body '{"email":"createur@crx.fr","password":"password123"}').data.accessToken
+curl.exe -X POST http://localhost:3001/api/uploads/photos -H "Authorization: Bearer $token" -F "file=@C:\chemin\vers\photo.jpg"
 ```
 
 ### Admin

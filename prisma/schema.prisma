@@ -43,6 +43,42 @@ enum ServiceStatus {
   COMPLETED
 }
 
+enum ArticleCategory {
+  JACKETS
+  COATS
+  SHIRTS
+  T_SHIRTS
+  SWEATERS
+  TROUSERS
+  SKIRTS
+  DRESSES
+  ACCESSORIES
+}
+
+enum Audience {
+  WOMEN
+  MEN
+  UNISEX
+}
+
+enum MadeBy {
+  ME
+  WORKSHOP_IN_FRANCE
+  WORKSHOP_ABROAD
+}
+
+enum PreparationDelay {
+  ONE_TO_THREE_DAYS
+  THREE_TO_SEVEN_DAYS
+  ONE_TO_TWO_WEEKS
+}
+
+enum ParcelSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
 model User {
   id                   String   @id @default(cuid())
   email                String   @unique
@@ -79,6 +115,7 @@ model Brand {
   applications    Application[]
   creditLogs      CreditLog[]
   serviceRequests ServiceRequest[]
+  photos          Photo[]
 }
 
 model Product {
@@ -95,8 +132,39 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  // Champs "article" (app créateur). Nullable pour les produits existants.
+  category         ArticleCategory?
+  audience         Audience?
+  materials        Json? // [{ material: string, percent: number }]
+  madeBy           MadeBy?
+  madeIn           String?
+  stockBySize      Json? // { "XS": 0, "S": 1, ... } — stock et sizes en sont dérivés
+  preparationDelay PreparationDelay?
+  parcelSize       ParcelSize?
+  certifiedAt      DateTime?
+  statusMessage    String? // note de l'équipe CRX
+
   brand      Brand       @relation(fields: [brandId], references: [id])
   orderItems OrderItem[]
+  photos     Photo[]
+}
+
+model Photo {
+  id        String   @id @default(cuid())
+  brandId   String
+  productId String?
+  url       String
+  publicId  String // identifiant chez le fournisseur de stockage (suppression)
+  width     Int?
+  height    Int?
+  position  Int? // ordre dans l'article, 0 = photo principale
+  createdAt DateTime @default(now())
+
+  brand   Brand    @relation(fields: [brandId], references: [id])
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([brandId])
+  @@index([productId])
 }
 
 model Order {
