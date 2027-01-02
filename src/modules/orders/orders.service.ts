@@ -184,10 +184,20 @@ export const ordersService = {
       throw new Error('ORDER_NOT_FOUND')
     }
 
-    return prisma.order.update({
-      where: { id: orderId },
-      data: { status }
-    })
+    // Renseigne les dates d'expédition / livraison affichées dans l'app créateur,
+    // sans écraser celles déjà posées (ex. expédition faite par le créateur).
+    const now = new Date()
+    const data: Prisma.OrderUpdateInput = { status }
+
+    // Une commande livrée a forcément été expédiée
+    if (status === 'SHIPPED' || status === 'DELIVERED') {
+      data.shippedAt = order.shippedAt ?? now
+    }
+    if (status === 'DELIVERED') {
+      data.deliveredAt = order.deliveredAt ?? now
+    }
+
+    return prisma.order.update({ where: { id: orderId }, data })
   },
 
   // ── App créateur : GET /me/orders ──────────────────────────────────────────

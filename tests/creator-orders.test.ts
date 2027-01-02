@@ -257,6 +257,62 @@ describe('Creator orders (/me/orders)', () => {
     })
   })
 
+  describe('PATCH /orders/:id/status (admin) keeps the creator dates in sync', () => {
+    let adminToken: string
+
+    beforeAll(async () => {
+      const email = `orders-admin-${Date.now()}@crx.fr`
+      createdEmails.push(email)
+      await app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: { email, password: 'password123', role: 'CONSUMER' },
+      })
+      await prisma.user.update({ where: { email }, data: { role: 'ADMIN' } })
+      adminToken = await login(email, 'password123')
+    })
+
+    const setStatus = (id: string, status: string) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/orders/${id}/status`,
+        headers: auth(adminToken),
+        payload: { status },
+      })
+
+    it('sets deliveredAt (and shippedAt if missing) on DELIVERED', async () => {
+      const order = await makeOrder('CONFIRMED')
+      expect((await setStatus(order.id, 'DELIVERED')).statusCode).toBe(200)
+
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/me/orders/${order.id}`,
+        headers: auth(brandToken),
+      })
+      const data = res.json().data
+      expect(data.status).toBe('delivered')
+      expect(data.deliveredAt).toEqual(expect.any(String))
+      expect(data.shippedAt).toEqual(expect.any(String))
+      expect(data.history.map((h: any) => h.status)).toEqual(['paid', 'shipped', 'delivered'])
+    })
+
+    it('does not overwrite the creator shipping date when delivered later', async () => {
+      const order = await makeOrder('CONFIRMED')
+      const shipped = await app.inject({
+        method: 'POST',
+        url: `/api/me/orders/${order.id}/ship`,
+        headers: auth(brandToken),
+        payload: { carrier: 'Colissimo', trackingNumber: 'KEEP123' },
+      })
+      const shippedAt = shipped.json().data.shippedAt
+
+      await setStatus(order.id, 'DELIVERED')
+      const row = await prisma.order.findUniqueOrThrow({ where: { id: order.id } })
+      expect(row.shippedAt!.toISOString()).toBe(shippedAt)
+      expect(row.deliveredAt).not.toBeNull()
+    })
+  })
+
   describe('POST /me/orders/:id/ship', () => {
     const ship = (token: string, id: string, payload: unknown) =>
       app.inject({
