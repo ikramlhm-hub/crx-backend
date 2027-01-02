@@ -17,6 +17,43 @@ export const meController = {
     }
   },
 
+  async getBankAccount(req: FastifyRequest, reply: FastifyReply) {
+    try {
+      const account = await meService.getBankAccount(req.user.userId)
+      return reply.status(200).send({ success: true, data: account })
+    } catch (err: any) {
+      if (err.message === 'BRAND_NOT_FOUND') {
+        return reply.status(404).send({ success: false, message: 'Marque introuvable' })
+      }
+      // Pas l'erreur complète : elle peut contenir l'IBAN
+      req.log.error({ errorName: err.name, code: err.code }, 'Lecture du compte bancaire impossible')
+      return reply.status(500).send({ success: false, message: 'Erreur serveur' })
+    }
+  },
+
+  async saveBankAccount(req: FastifyRequest, reply: FastifyReply) {
+    try {
+      const account = await meService.saveBankAccount(
+        req.user.userId,
+        req.body as { holderName: string; iban: string; bic?: string }
+      )
+      return reply.status(200).send({ success: true, data: account })
+    } catch (err: any) {
+      if (err.message === 'INVALID_IBAN') {
+        return reply.status(400).send({ success: false, message: 'IBAN invalide' })
+      }
+      if (err.message === 'INVALID_BIC') {
+        return reply.status(400).send({ success: false, message: 'BIC invalide' })
+      }
+      if (err.message === 'BRAND_NOT_FOUND') {
+        return reply.status(404).send({ success: false, message: 'Marque introuvable' })
+      }
+      // Pas l'erreur complète : elle peut contenir l'IBAN
+      req.log.error({ errorName: err.name, code: err.code }, 'Enregistrement du compte bancaire impossible')
+      return reply.status(500).send({ success: false, message: 'Erreur serveur' })
+    }
+  },
+
   async updateSettings(req: FastifyRequest, reply: FastifyReply) {
     try {
       const settings = await meService.updateSettings(

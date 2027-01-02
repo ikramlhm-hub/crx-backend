@@ -178,6 +178,20 @@ model Brand {
   creditLogs      CreditLog[]
   serviceRequests ServiceRequest[]
   photos          Photo[]
+  bankAccount     BankAccount?
+}
+
+// Compte de versement du créateur. L'IBAN complet ne doit jamais sortir de l'API ni des logs.
+model BankAccount {
+  id         String   @id @default(cuid())
+  brandId    String   @unique
+  holderName String
+  iban       String
+  bic        String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  brand Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
 }
 
 model Product {
