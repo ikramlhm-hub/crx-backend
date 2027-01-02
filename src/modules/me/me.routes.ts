@@ -13,6 +13,31 @@ export async function meRoutes(app: FastifyInstance) {
     meController.getMe(req, reply)
   )
 
+  // Compte bancaire de versement : l'IBAN est toujours renvoyé masqué
+  app.get('/me/bank-account', {
+    preHandler: [authenticate, authorize('BRAND')],
+  }, (req: FastifyRequest, reply: FastifyReply) =>
+    meController.getBankAccount(req, reply)
+  )
+
+  app.put('/me/bank-account', {
+    preHandler: [authenticate, authorize('BRAND')],
+    schema: {
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['holderName', 'iban'],
+        properties: {
+          holderName: { type: 'string', maxLength: 100, pattern: '\\S' },
+          iban: { type: 'string', minLength: 1, maxLength: 50 },
+          bic: { type: 'string', maxLength: 15 },
+        },
+      },
+    },
+  }, (req: FastifyRequest, reply: FastifyReply) =>
+    meController.saveBankAccount(req, reply)
+  )
+
   // Réglages de l'app créateur (pour l'instant : notifications de commandes)
   app.patch('/me/settings', {
     preHandler: [authenticate, authorize('BRAND')],

@@ -21,6 +21,11 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum DeliveryMode {
+  RELAY_POINT
+  HOME
+}
+
 enum ApplicationStatus {
   PENDING
   APPROVED
@@ -173,6 +178,20 @@ model Brand {
   creditLogs      CreditLog[]
   serviceRequests ServiceRequest[]
   photos          Photo[]
+  bankAccount     BankAccount?
+}
+
+// Compte de versement du créateur. L'IBAN complet ne doit jamais sortir de l'API ni des logs.
+model BankAccount {
+  id         String   @id @default(cuid())
+  brandId    String   @unique
+  holderName String
+  iban       String
+  bic        String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  brand Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
 }
 
 model Product {
@@ -226,10 +245,18 @@ model Photo {
 
 model Order {
   id        String      @id @default(cuid())
+  // Numéro lisible affiché dans l'app créateur (#1042)
+  number    Int         @unique @default(autoincrement())
   userId    String
   status    OrderStatus @default(PENDING)
   total     Float
   address   Json
+  // Livraison et expédition (app créateur). Nullable pour les commandes existantes.
+  delivery       DeliveryMode?
+  carrier        String?
+  trackingNumber String?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
@@ -243,6 +270,7 @@ model OrderItem {
   productId String
   quantity  Int
   price     Float
+  size      String? // taille commandée (XS–XL, TU pour les accessoires)
 
   order   Order   @relation(fields: [orderId], references: [id])
   product Product @relation(fields: [productId], references: [id])
