@@ -1,4 +1,27 @@
+import { Prisma } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
+import {
+  CreatorOrderStatus,
+  STATUS_TO_DB,
+  VISIBLE_DB_STATUSES,
+  orderInclude,
+  toOrderDetail,
+  toOrderListItem,
+} from './orders.mapper'
+
+const DEFAULT_LIMIT = 20
+const MAX_LIMIT = 50
+
+async function findBrandId(userId: string) {
+  const brand = await prisma.brand.findUnique({ where: { userId } })
+  if (!brand) throw new Error('BRAND_NOT_FOUND')
+  return brand.id
+}
+
+// Commandes contenant au moins un article de la marque
+function brandOrdersWhere(brandId: string): Prisma.OrderWhereInput {
+  return { items: { some: { product: { brandId } } } }
+}
 
 export const ordersService = {
 
@@ -165,5 +188,92 @@ export const ordersService = {
       where: { id: orderId },
       data: { status }
     })
+  },
+
+  // ── App créateur : GET /me/orders ──────────────────────────────────────────
+  async listCreatorOrders(userId: string, query: {
+    status?: CreatorOrderStatus
+    limit?: number
+    cursor?: string
+  }) {
+    const brandId = await findBrandId(userId)
+    const limit = Math.min(Math.max(query.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT)
+    const base = brandOrdersWhere(brandId)
+
+    // Compteurs par onglet : ils ne dépendent pas de la pagination ni du filtre
+    const grouped = await prisma.order.groupBy({
+      by: ['status'],
+      where: { ...base, status: { in: VISIBLE_DB_STATUSES } },
+      _count: { _all: true },
+    })
+    const countOf = (statuses: string[]) =>
+      grouped.filter((g) => statuses.includes(g.status)).reduce((sum, g) => sum + g._count._all, 0)
+    const counts = {
+      toShip: countOf(STATUS_TO_DB.toShip),
+      inProduction: countOf(STATUS_TO_DB.inProduction),
+      shipped: countOf(STATUS_TO_DB.shipped),
+      delivered: countOf(STATUS_TO_DB.delivered),
+    }
+
+    const statuses = query.status ? STATUS_TO_DB[query.status] : VISIBLE_DB_STATUSES
+    if (statuses.length === 0) {
+      return { orders: [], nextCursor: null, counts }
+    }
+
+    // « À expédier » : les plus anciennes d'abord (les plus urgentes). Le reste : les plus récentes.
+    const direction = query.status === 'toShip' ? 'asc' : 'desc'
+    const rows = await prisma.order.findMany({
+      where: { ...base, status: { in: statuses } },
+      include: orderInclude(brandId),
+      orderBy: [{ createdAt: direction }, { id: direction }],
+      take: limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+    })
+
+    const hasMore = rows.length > limit
+    const page = hasMore ? rows.slice(0, limit) : rows
+    return {
+      orders: page.map((o) => toOrderListItem(o)),
+      nextCursor: hasMore ? page[page.length - 1].id : null,
+      counts,
+    }
+  },
+
+  // ── App créateur : GET /me/orders/:id ──────────────────────────────────────
+  async getCreatorOrder(userId: string, orderId: string) {
+    const brandId = await findBrandId(userId)
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, ...brandOrdersWhere(brandId), status: { in: VISIBLE_DB_STATUSES } },
+      include: orderInclude(brandId),
+    })
+    if (!order) throw new Error('ORDER_NOT_FOUND')
+    return toOrderDetail(order)
+  },
+
+  // ── App créateur : POST /me/orders/:id/ship ────────────────────────────────
+  async shipCreatorOrder(userId: string, orderId: string, input: {
+    carrier: string
+    trackingNumber: string
+  }) {
+    const brandId = await findBrandId(userId)
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, ...brandOrdersWhere(brandId), status: { in: VISIBLE_DB_STATUSES } },
+    })
+    if (!order) throw new Error('ORDER_NOT_FOUND')
+    if (order.status !== 'CONFIRMED') throw new Error('ORDER_NOT_SHIPPABLE')
+
+    // Le filtre sur le statut évite une double expédition si deux requêtes arrivent ensemble
+    const { count } = await prisma.order.updateMany({
+      where: { id: orderId, status: 'CONFIRMED' },
+      data: {
+        status: 'SHIPPED',
+        shippedAt: new Date(),
+        carrier: input.carrier.trim(),
+        trackingNumber: input.trackingNumber.trim(),
+      },
+    })
+    if (count === 0) throw new Error('ORDER_NOT_SHIPPABLE')
+
+    return this.getCreatorOrder(userId, orderId)
   }
 }

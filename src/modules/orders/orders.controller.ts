@@ -67,5 +67,52 @@ export const ordersController = {
       }
       return reply.status(500).send({ success: false, message: 'Erreur serveur' })
     }
+  },
+
+  // ── App créateur ───────────────────────────────────────────────────────────
+  async listCreatorOrders(req: FastifyRequest, reply: FastifyReply) {
+    try {
+      const { orders, nextCursor, counts } = await ordersService.listCreatorOrders(
+        req.user.userId,
+        req.query as any
+      )
+      return reply.status(200).send({ success: true, data: orders, nextCursor, meta: { counts } })
+    } catch (err: any) {
+      return creatorOrderError(err, reply)
+    }
+  },
+
+  async getCreatorOrder(req: FastifyRequest, reply: FastifyReply) {
+    const { id } = req.params as { id: string }
+    try {
+      const order = await ordersService.getCreatorOrder(req.user.userId, id)
+      return reply.status(200).send({ success: true, data: order })
+    } catch (err: any) {
+      return creatorOrderError(err, reply)
+    }
+  },
+
+  // L'app ne considère que 200 comme un succès, y compris sur POST : ce n'est pas une création.
+  async shipCreatorOrder(req: FastifyRequest, reply: FastifyReply) {
+    const { id } = req.params as { id: string }
+    try {
+      const order = await ordersService.shipCreatorOrder(req.user.userId, id, req.body as any)
+      return reply.status(200).send({ success: true, data: order })
+    } catch (err: any) {
+      return creatorOrderError(err, reply)
+    }
+  }
+}
+
+function creatorOrderError(err: any, reply: FastifyReply) {
+  switch (err.message) {
+    case 'BRAND_NOT_FOUND':
+      return reply.status(404).send({ success: false, message: 'Marque introuvable' })
+    case 'ORDER_NOT_FOUND':
+      return reply.status(404).send({ success: false, message: 'Commande introuvable' })
+    case 'ORDER_NOT_SHIPPABLE':
+      return reply.status(409).send({ success: false, message: "Cette commande n'est pas à expédier" })
+    default:
+      return reply.status(500).send({ success: false, message: 'Erreur serveur' })
   }
 }
